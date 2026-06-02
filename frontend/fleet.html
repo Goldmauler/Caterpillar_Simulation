@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fleet Console — Phanovex</title>
+  <meta name="description" content="Fleet-scale learning: every truck trains the fleet. Cloud Twin, OTA updates, compound accuracy growth.">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="icons.js"></script>
+  <script defer src="app.js"></script>
+  <style>
+    /* ── Fleet Console extras ── */
+    .fleet-kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 14px;
+      margin-bottom: 28px;
+    }
+    .fkpi {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-xl);
+      padding: 18px 20px;
+      box-shadow: var(--shadow);
+      position: relative;
+      overflow: hidden;
+    }
+    .fkpi::before {
+      content:''; position:absolute; top:0; left:0; right:0; height:3px;
+    }
+    .fkpi.k-navy::before  { background: linear-gradient(90deg,#142642,#244575); }
+    .fkpi.k-blue::before  { background: linear-gradient(90deg,#1d4ed8,#3b82f6); }
+    .fkpi.k-green::before { background: linear-gradient(90deg,#15803d,#22c55e); }
+    .fkpi.k-amber::before { background: linear-gradient(90deg,#b45309,#f59e0b); }
+    .fkpi.k-purple::before{ background: linear-gradient(90deg,#6b21a8,#a855f7); }
+    .fkpi-lbl { font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:.1em; color:var(--muted); }
+    .fkpi-val { font-size:28px; font-weight:900; letter-spacing:-0.03em; color:var(--navy); font-feature-settings:"tnum"; margin:4px 0 2px; line-height:1; }
+    .fkpi-sub { font-size:11.5px; color:var(--muted); }
+
+    /* Truck topology grid */
+    .fleet-section-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .fleet-section-header h3 { font-size:15px; font-weight:700; color:var(--navy); margin:0; }
+    .fleet-section-header span { font-size:12px; color:var(--muted); }
+
+    .fleet-topology {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-xl);
+      padding: 22px;
+      box-shadow: var(--shadow);
+    }
+
+    .truck-legend {
+      display: flex; gap: 20px; flex-wrap: wrap; margin-bottom: 16px;
+    }
+    .truck-legend span {
+      display: flex; align-items: center; gap: 7px;
+      font-size: 11.5px; font-weight: 600; color: var(--muted);
+    }
+    .truck-legend i {
+      width: 12px; height: 12px; border-radius: 3px; display: block;
+    }
+
+    .truck-grid {
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      gap: 6px;
+    }
+    .truck-cell {
+      aspect-ratio: 1;
+      border-radius: 5px;
+      position: relative;
+      cursor: pointer;
+      transition: transform 140ms ease;
+    }
+    .truck-cell:hover { transform: scale(1.18); z-index: 2; }
+    .truck-cell .truck-tooltip {
+      position: absolute;
+      bottom: calc(100% + 6px);
+      left: 50%; transform: translateX(-50%);
+      background: #0e1d36;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 5px;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 120ms;
+      z-index: 10;
+    }
+    .truck-cell:hover .truck-tooltip { opacity: 1; }
+
+    /* Truck status colours */
+    .st-ok     { background: linear-gradient(135deg,#16a34a,#22c55e); }
+    .st-watch  { background: linear-gradient(135deg,#ca8a04,#f59e0b); }
+    .st-crit   { background: linear-gradient(135deg,#b91c1c,#ef4444); }
+    .st-ota    { background: linear-gradient(135deg,#1d4ed8,#3b82f6); box-shadow: 0 0 6px rgba(59,130,246,0.45); }
+    .st-idle   { background: #dee3eb; }
+    .st-maint  { background: linear-gradient(135deg,#7c3aed,#a855f7); }
+
+    /* Accuracy + savings chart layout */
+    .chart-pair {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .chart-panel {
+      background: #fff; border: 1px solid var(--line);
+      border-radius: var(--radius-xl); box-shadow: var(--shadow); overflow: hidden;
+    }
+    .chart-panel-header {
+      display:flex; align-items:center; justify-content:space-between;
+      padding: 16px 20px; border-bottom: 1px solid var(--line);
+    }
+    .chart-panel-header h3 { margin:0; font-size:14px; font-weight:700; color:var(--navy); }
+    .chart-panel-header span { font-size:11.5px; color:var(--muted); font-family:'JetBrains Mono',monospace; }
+    #fleet-accuracy-canvas { display:block; width:100%; height:auto; background:#fff; }
+
+    /* Savings counter */
+    .savings-card {
+      background: linear-gradient(150deg,#0e1d36 0%,#142642 60%,#1c3358 100%);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: var(--radius-xl);
+      padding: 24px;
+      box-shadow: var(--shadow-lg);
+    }
+    .savings-card h4 { color: rgba(255,255,255,0.55); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.1em; margin:0 0 8px; }
+    .savings-counter { font-size:42px; font-weight:900; color:#fff; letter-spacing:-0.04em; font-feature-settings:"tnum"; line-height:1; margin-bottom:4px; }
+    .savings-counter sub { font-size:20px; font-weight:700; vertical-align:baseline; opacity:.7; }
+    .savings-desc { color:rgba(255,255,255,0.5); font-size:12px; margin-bottom:20px; }
+    .savings-rows { display:grid; gap:10px; }
+    .savings-row { display:flex; justify-content:space-between; align-items:center; padding:10px 14px; border-radius:8px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.07); }
+    .savings-row-lbl { color:rgba(255,255,255,0.65); font-size:12.5px; }
+    .savings-row-val { color:#fff; font-size:13px; font-weight:700; font-feature-settings:"tnum"; font-family:'JetBrains Mono',monospace; }
+
+    /* OTA timeline */
+    .ota-wrap {
+      background: #fff; border: 1px solid var(--line);
+      border-radius: var(--radius-xl); box-shadow: var(--shadow); overflow: hidden;
+    }
+    .ota-header { padding:16px 20px; border-bottom:1px solid var(--line); display:flex; align-items:center; justify-content:space-between; }
+    .ota-header h3 { margin:0; font-size:14px; font-weight:700; color:var(--navy); }
+    .ota-rows { padding: 4px 0; }
+    .ota-row {
+      display: flex; align-items: center; gap: 14px; padding: 12px 20px;
+      border-bottom: 1px solid rgba(20,38,66,0.05); font-size: 12.5px;
+    }
+    .ota-row:last-child { border-bottom: none; }
+    .ota-ver {
+      font-family:'JetBrains Mono',monospace; font-size:11.5px; font-weight:700;
+      padding:2px 8px; border-radius:5px; background:rgba(47,111,214,0.1); color:var(--blue); border:1px solid rgba(47,111,214,0.2);
+    }
+    .ota-desc { flex:1; color:var(--navy); }
+    .ota-date { color:var(--muted); font-size:11.5px; }
+    .ota-trucks {
+      font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:700;
+      padding:2px 8px; border-radius:5px;
+    }
+    .ota-trucks.deployed { background:rgba(34,197,94,0.1); color:#15803d; border:1px solid rgba(34,197,94,0.2); }
+    .ota-trucks.pending  { background:rgba(245,158,11,0.1); color:#92400e; border:1px solid rgba(245,158,11,0.2); }
+
+    /* Cloud loop diagram */
+    .cloud-loop {
+      background: #fff; border: 1px solid var(--line);
+      border-radius: var(--radius-xl); box-shadow: var(--shadow); overflow: hidden;
+    }
+    .cloud-loop-header { padding:16px 20px; border-bottom:1px solid var(--line); }
+    .cloud-loop-header h3 { margin:0; font-size:14px; font-weight:700; color:var(--navy); }
+    .cloud-loop-header p  { margin:3px 0 0; font-size:12px; color:var(--muted); }
+    .loop-steps { display:grid; gap:0; padding:8px 0; }
+    .loop-step {
+      display:flex; align-items:flex-start; gap:14px; padding:14px 20px;
+      position:relative;
+    }
+    .loop-step::before {
+      content:''; position:absolute; left:29px; top:42px;
+      width:1px; height:calc(100% - 18px);
+      background: linear-gradient(to bottom, var(--line-strong), transparent);
+    }
+    .loop-step:last-child::before { display:none; }
+    .loop-num {
+      width:22px; height:22px; border-radius:50%; display:grid; place-items:center;
+      flex-shrink:0; margin-top:2px;
+      font-size:10px; font-weight:800; color:#fff;
+      background: linear-gradient(135deg,#142642,#244575);
+    }
+    .loop-step-body h4 { margin:0 0 3px; font-size:13.5px; font-weight:700; color:var(--navy); }
+    .loop-step-body p  { margin:0; font-size:12.5px; color:var(--muted); line-height:1.55; }
+
+    @media (max-width:1100px) {
+      .fleet-kpi-strip { grid-template-columns: repeat(3,1fr); }
+      .chart-pair { grid-template-columns: 1fr; }
+      .truck-grid { grid-template-columns: repeat(5,1fr); }
+    }
+    @media (max-width:640px) {
+      .fleet-kpi-strip { grid-template-columns: 1fr 1fr; }
+      .truck-grid { grid-template-columns: repeat(5,1fr); }
+    }
+  </style>
+</head>
+<body data-page="fleet">
+  <header class="site-header">
+    <div class="brand">
+      <div class="brand-mark">P</div>
+      <div class="brand-text"><h1>Phanovex</h1><p>Fleet Console</p></div>
+    </div>
+    <nav class="nav">
+      <a data-nav="home" href="index.html">Home</a>
+      <a data-nav="sensors" href="sensors.html">Sensors</a>
+      <a data-nav="simulation" href="simulation.html">Simulation</a>
+      <a data-nav="cluster" href="cluster.html">Cluster Learning</a>
+      <a data-nav="fleet" href="fleet.html">Fleet Console</a>
+    </nav>
+    <div class="status-pill">Fleet Module</div>
+  </header>
+
+  <main class="site-shell page-stack">
+
+    <section>
+      <div class="section-header">
+        <div class="kicker">Compound Effect</div>
+        <h2>100-node learning fleet</h2>
+        <p>Every truck is an active learning node. Anonymised haul data flows from edge compute to the cloud digital twin, which retrains the inference model and silently pushes updates back to all trucks via OTA — every week.</p>
+      </div>
+    </section>
+
+    <!-- KPI strip -->
+    <div class="fleet-kpi-strip">
+      <div class="fkpi k-navy">
+        <div class="fkpi-lbl">Fleet Accuracy</div>
+        <div class="fkpi-val">84<span style="font-size:16px;opacity:.6">%</span></div>
+        <div class="fkpi-sub">+2.8% this month</div>
+      </div>
+      <div class="fkpi k-green">
+        <div class="fkpi-lbl">Annual Savings</div>
+        <div class="fkpi-val">₹48.7<span style="font-size:14px;opacity:.6">L</span></div>
+        <div class="fkpi-sub">100-truck fleet estimate</div>
+      </div>
+      <div class="fkpi k-blue">
+        <div class="fkpi-lbl">Active Nodes</div>
+        <div class="fkpi-val">97<span style="font-size:14px;opacity:.6">/100</span></div>
+        <div class="fkpi-sub">3 trucks on maintenance</div>
+      </div>
+      <div class="fkpi k-amber">
+        <div class="fkpi-lbl">OTA Version</div>
+        <div class="fkpi-val" style="font-size:22px;">v2.14</div>
+        <div class="fkpi-sub">Deployed to 94 trucks</div>
+      </div>
+      <div class="fkpi k-purple">
+        <div class="fkpi-lbl">Hauls This Shift</div>
+        <div class="fkpi-val">1,847</div>
+        <div class="fkpi-sub">Shift A · 06:00–14:00</div>
+      </div>
+    </div>
+
+    <!-- Truck topology -->
+    <div class="fleet-topology">
+      <div class="fleet-section-header">
+        <h3>Fleet Topology — 100 Trucks</h3>
+        <span>Hover any truck for details</span>
+      </div>
+      <div class="truck-legend">
+        <span><i class="st-ok" style="border-radius:3px;width:14px;height:14px;"></i>Low-risk</span>
+        <span><i class="st-watch" style="border-radius:3px;width:14px;height:14px;"></i>Watch</span>
+        <span><i class="st-crit"  style="border-radius:3px;width:14px;height:14px;"></i>Critical</span>
+        <span><i class="st-ota"   style="border-radius:3px;width:14px;height:14px;"></i>OTA update</span>
+        <span><i class="st-idle"  style="border-radius:3px;width:14px;height:14px;"></i>Idle</span>
+        <span><i class="st-maint" style="border-radius:3px;width:14px;height:14px;"></i>Maintenance</span>
+      </div>
+      <div class="truck-grid" id="truck-grid">
+        <!-- filled by JS -->
+      </div>
+    </div>
+
+    <!-- Accuracy chart + savings -->
+    <div class="chart-pair">
+      <div class="chart-panel">
+        <div class="chart-panel-header">
+          <h3>Fleet Accuracy Trend</h3>
+          <span>12-month rolling</span>
+        </div>
+        <canvas id="fleet-accuracy-canvas" width="800" height="300"></canvas>
+      </div>
+      <div class="savings-card">
+        <h4>Projected Annual Savings</h4>
+        <div class="savings-counter">₹48.7<sub>L</sub></div>
+        <div class="savings-desc">Per 100-truck fleet at current accuracy</div>
+        <div class="savings-rows">
+          <div class="savings-row"><span class="savings-row-lbl">Carry-back reduction</span><span class="savings-row-val">74–77%</span></div>
+          <div class="savings-row"><span class="savings-row-lbl">Payload gain / truck</span><span class="savings-row-val">₹4.8 L/yr</span></div>
+          <div class="savings-row"><span class="savings-row-lbl">Maintenance reduction</span><span class="savings-row-val">−35%</span></div>
+          <div class="savings-row"><span class="savings-row-lbl">Payback period</span><span class="savings-row-val">6 months</span></div>
+          <div class="savings-row"><span class="savings-row-lbl">False positive rate</span><span class="savings-row-val">&lt;5%</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- OTA log + cloud loop -->
+    <div style="display:grid;grid-template-columns:1.3fr 0.7fr;gap:20px;">
+      <div class="ota-wrap">
+        <div class="ota-header">
+          <h3>OTA Update History</h3>
+          <span class="live-dot" style="display:inline-flex;align-items:center;gap:6px;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--green);">
+            <span style="width:6px;height:6px;border-radius:50%;background:var(--green);animation:pulse-dot 1.4s ease-in-out infinite;"></span>Sync active
+          </span>
+        </div>
+        <div class="ota-rows">
+          <div class="ota-row"><span class="ota-ver">v2.14</span><span class="ota-desc">Moisture-adhesion recalibration · improved wet-ore detection</span><span class="ota-date">12 May</span><span class="ota-trucks deployed">94/100</span></div>
+          <div class="ota-row"><span class="ota-ver">v2.13</span><span class="ota-desc">CNN backbone update · ResNet-18 → EfficientNet-B0</span><span class="ota-date">28 Apr</span><span class="ota-trucks deployed">100/100</span></div>
+          <div class="ota-row"><span class="ota-ver">v2.12</span><span class="ota-desc">Hydraulic pressure anomaly detection threshold tuning</span><span class="ota-date">14 Apr</span><span class="ota-trucks deployed">100/100</span></div>
+          <div class="ota-row"><span class="ota-ver">v2.11</span><span class="ota-desc">Cluster boundary refinement · Cluster 3→4 transition region</span><span class="ota-date">02 Apr</span><span class="ota-trucks deployed">100/100</span></div>
+          <div class="ota-row"><span class="ota-ver">v2.10</span><span class="ota-desc">Night-shift IR fusion weighting adjusted</span><span class="ota-date">18 Mar</span><span class="ota-trucks deployed">100/100</span></div>
+          <div class="ota-row"><span class="ota-ver">v2.09</span><span class="ota-desc">False positive suppression layer added to vision stream</span><span class="ota-date">05 Mar</span><span class="ota-trucks deployed">100/100</span></div>
+        </div>
+      </div>
+      <div class="cloud-loop">
+        <div class="cloud-loop-header">
+          <h3>Cloud Learning Loop</h3>
+          <p>How every haul improves the fleet model</p>
+        </div>
+        <div class="loop-steps">
+          <div class="loop-step">
+            <div class="loop-num">1</div>
+            <div class="loop-step-body">
+              <h4>On-truck inference</h4>
+              <p>Edge compute generates pre-dump risk score in &lt;5s and logs haul telemetry.</p>
+            </div>
+          </div>
+          <div class="loop-step">
+            <div class="loop-num">2</div>
+            <div class="loop-step-body">
+              <h4>Anonymised upload</h4>
+              <p>Haul data is stripped of truck identity, compressed, and uploaded to Cloud Twin.</p>
+            </div>
+          </div>
+          <div class="loop-step">
+            <div class="loop-num">3</div>
+            <div class="loop-step-body">
+              <h4>Digital Twin retraining</h4>
+              <p>Cloud Twin segments data by material, route, moisture band, and shift time, then retrains the edge model weekly.</p>
+            </div>
+          </div>
+          <div class="loop-step">
+            <div class="loop-num">4</div>
+            <div class="loop-step-body">
+              <h4>Silent OTA deployment</h4>
+              <p>Updated model pushed to all trucks overnight. Zero downtime. Zero driver action required.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Operational metrics -->
+    <section>
+      <div class="section-header">
+        <div class="kicker">Operational Impact</div>
+        <h2>How fleet learning compounds</h2>
+        <p>More data means a sharper model. A sharper model means fewer interventions missed, fewer false alerts, and less carry-back — every single shift.</p>
+      </div>
+      <div class="grid-3">
+        <div class="panel">
+          <span class="icon-tile tone-green" data-icon="activity"></span>
+          <h3 class="card-title">Cycle Efficiency</h3>
+          <p>Fewer dump retries per load. Improved operational throughput across all routes as the model learns optimal dump sequences for each site.</p>
+          <div class="metric-bar" style="margin-top:14px;"><span style="width:78%"></span></div>
+          <div style="font-size:11.5px;color:var(--muted);margin-top:6px;">78% improvement vs baseline</div>
+        </div>
+        <div class="panel">
+          <span class="icon-tile tone-amber" data-icon="gear"></span>
+          <h3 class="card-title">Maintenance Frequency</h3>
+          <p>Lower manual cleaning requirements. Reduced mechanical wear on hoist and tray structures. Predictive maintenance flags emerging issues before failure.</p>
+          <div class="metric-bar" style="margin-top:14px;"><span style="width:65%;background:linear-gradient(90deg,#b45309,#f59e0b)"></span></div>
+          <div style="font-size:11.5px;color:var(--muted);margin-top:6px;">35% fewer maintenance events</div>
+        </div>
+        <div class="panel">
+          <span class="icon-tile tone-blue" data-icon="layers"></span>
+          <h3 class="card-title">Payload Utilisation</h3>
+          <p>Higher effective payload per cycle. Reduced carry-back losses across the fleet. Every percentage point of accuracy translates directly to revenue.</p>
+          <div class="metric-bar" style="margin-top:14px;"><span style="width:84%;background:linear-gradient(90deg,#1d4ed8,#3b82f6)"></span></div>
+          <div style="font-size:11.5px;color:var(--muted);margin-top:6px;">84% fleet model accuracy today</div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="site-footer">
+    <p><strong>Phanovex</strong> — Fleet Console</p>
+    <p class="footer-note">Team REZO · Caterpillar Tech Challenge 2026</p>
+  </footer>
+</body>
+</html>

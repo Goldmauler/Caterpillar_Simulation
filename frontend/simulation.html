@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Simulation — Phanovex</title>
+  <meta name="description" content="Production-grade DEM physics simulation comparing UHMWPE liner surfaces.">
+  <link rel="stylesheet" href="styles.css">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script defer src="icons.js"></script>
+  <script defer src="app.js"></script>
+  <style>
+    /* ── Simulation page styles ── */
+    .sim-page { background: #f4f6fa; }
+
+    .sim-top-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+    .sim-kpi {
+      background: #fff; border: 1px solid var(--line);
+      border-radius: var(--radius-xl); padding: 16px 18px;
+      box-shadow: var(--shadow); position: relative; overflow: hidden;
+    }
+    .sim-kpi::before {
+      content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    }
+    .sim-kpi.flat-accent::before   { background: linear-gradient(90deg,#991b1b,#ef4444); }
+    .sim-kpi.groove-accent::before { background: linear-gradient(90deg,#1e40af,#3b82f6); }
+    .sim-kpi.wave-accent::before   { background: linear-gradient(90deg,#065f46,#22c55e); }
+    .sim-kpi.ctrl-accent::before   { background: linear-gradient(90deg,#142642,#244575); }
+    .sim-kpi-lbl { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); }
+    .sim-kpi-val { font-size: 22px; font-weight: 900; letter-spacing: -0.025em; color: var(--navy); font-feature-settings:"tnum"; margin: 3px 0 1px; line-height: 1; font-family: 'JetBrains Mono',monospace; }
+    .sim-kpi-sub { font-size: 11px; color: var(--muted); }
+
+    /* Controls bar */
+    .sim-controls {
+      background: #fff; border: 1px solid var(--line);
+      border-radius: var(--radius-xl); padding: 14px 20px;
+      box-shadow: var(--shadow); margin-bottom: 20px;
+      display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+    }
+    .sim-btn {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 9px 16px; border-radius: 8px; font-size: 13px; font-weight: 700;
+      border: 1px solid var(--line); background: #f4f6fa; color: var(--navy);
+      cursor: pointer; transition: all 160ms ease;
+    }
+    .sim-btn:hover:not(:disabled) { background: var(--navy); color: #fff; border-color: var(--navy); }
+    .sim-btn:disabled { opacity: .4; cursor: not-allowed; }
+    .sim-btn.primary { background: linear-gradient(180deg,#1c3358,#142642); color: #fff; border: none; box-shadow: 0 3px 10px rgba(20,38,66,0.25); }
+    .sim-btn.primary:hover:not(:disabled) { background: linear-gradient(180deg,#244575,#1c3358); transform: translateY(-1px); }
+    .sim-btn svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .sim-ctrl-group { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line); background: #f7f9fc; }
+    .sim-ctrl-group label { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+    .sim-ctrl-group input[type=range] { width: 90px; accent-color: var(--blue); }
+    .sim-ctrl-group select { border: none; background: transparent; font-size: 13px; font-weight: 600; color: var(--navy); cursor: pointer; }
+    .sim-ctrl-val { font-family: 'JetBrains Mono',monospace; font-size: 12px; font-weight: 700; color: var(--navy); min-width: 28px; }
+    .sim-divider { width: 1px; height: 28px; background: var(--line); }
+    .sim-status { display: flex; align-items: center; gap: 8px; margin-left: auto; font-size: 12px; font-weight: 700; color: var(--muted); }
+    .sim-status-dot { width: 7px; height: 7px; border-radius: 50%; background: #22c55e; animation: pulse-dot 2s ease-in-out infinite; box-shadow: 0 0 6px rgba(34,197,94,0.5); }
+    .sim-status-dot.running { background: #f59e0b; box-shadow: 0 0 6px rgba(245,158,11,0.5); animation-duration: .9s; }
+
+    /* Three canvas panels */
+    .sim-panels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 20px; }
+    .sim-panel {
+      background: #fff; border: 1px solid var(--line); border-radius: var(--radius-xl);
+      box-shadow: var(--shadow); overflow: hidden;
+    }
+    .sim-panel-header {
+      display: flex; align-items: center; gap: 10px; padding: 13px 16px;
+      border-bottom: 1px solid var(--line); background: #fafcff;
+    }
+    .sim-panel-header h3 { font-size: 13.5px; font-weight: 700; color: var(--navy); margin: 0; flex: 1; }
+    .sim-panel-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .sim-panel-tag {
+      font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em;
+      padding: 3px 8px; border-radius: 5px;
+    }
+    .tag-baseline { background: rgba(239,68,68,.12); color: #b91c1c; border: 1px solid rgba(239,68,68,.25); }
+    .tag-improved { background: rgba(59,130,246,.12); color: #1d4ed8; border: 1px solid rgba(59,130,246,.25); }
+    .tag-best     { background: rgba(34,197,94,.12);  color: #15803d; border: 1px solid rgba(34,197,94,.25); }
+    .sim-canvas-wrap { position: relative; background: #0c1829; }
+    .sim-canvas-wrap canvas { display: block; width: 100%; }
+    .ret-badge {
+      position: absolute; top: 10px; right: 12px;
+      font-family: 'JetBrains Mono',monospace; font-size: 20px; font-weight: 900;
+      padding: 4px 10px; border-radius: 8px; letter-spacing: -0.03em;
+      background: rgba(14,29,54,.75); backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,.1); color: #fff;
+    }
+    .sim-panel-footer {
+      display: flex; justify-content: space-between; padding: 12px 16px;
+      background: #fafcff; border-top: 1px solid var(--line);
+    }
+    .sim-metric { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+    .sim-metric-lbl { font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
+    .sim-metric-val { font-family: 'JetBrains Mono',monospace; font-size: 15px; font-weight: 800; color: var(--navy); }
+    .sim-metric-val.good  { color: #1d4ed8; }
+    .sim-metric-val.best  { color: #15803d; }
+    .sim-metric-val.bad   { color: #b91c1c; }
+
+    /* Chart + results */
+    .sim-bottom { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 20px; }
+    .sim-chart-card {
+      background: #fff; border: 1px solid var(--line); border-radius: var(--radius-xl);
+      box-shadow: var(--shadow); overflow: hidden;
+    }
+    .sim-chart-header { padding: 14px 18px; border-bottom: 1px solid var(--line); }
+    .sim-chart-header h3 { margin: 0; font-size: 13.5px; font-weight: 700; color: var(--navy); }
+    .sim-chart-header p  { margin: 2px 0 0; font-size: 11.5px; color: var(--muted); }
+    #chart-retention { display: block; width: 100%; background: #fff; }
+    .sim-results-card {
+      background: #fff; border: 1px solid var(--line); border-radius: var(--radius-xl);
+      box-shadow: var(--shadow); padding: 18px;
+    }
+    .sim-results-card h3 { font-size: 13.5px; font-weight: 700; color: var(--navy); margin: 0 0 16px; }
+    .result-item { display: flex; flex-direction: column; gap: 5px; margin-bottom: 14px; }
+    .result-item-top { display: flex; align-items: center; justify-content: space-between; }
+    .result-item-name { display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; color: var(--navy); }
+    .result-item-dot  { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+    .result-item-val  { font-family: 'JetBrains Mono',monospace; font-size: 16px; font-weight: 900; color: var(--navy); }
+    .result-bar-track { height: 7px; border-radius: 4px; background: #eef2f8; overflow: hidden; }
+    .result-bar-fill  { height: 100%; border-radius: 4px; transition: width 0.8s cubic-bezier(0.16,1,0.3,1); }
+    .reduction-summary {
+      margin-top: 14px; padding: 14px; border-radius: 9px;
+      background: rgba(34,197,94,.05); border: 1px solid rgba(34,197,94,.2);
+    }
+    .reduction-row { display: flex; justify-content: space-between; padding: 5px 0; }
+    .reduction-lbl { font-size: 12px; font-weight: 600; color: var(--navy); }
+    .reduction-val { font-family: 'JetBrains Mono',monospace; font-size: 16px; font-weight: 900; color: #15803d; }
+
+    /* Physics explainer */
+    .sim-explainer { display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; margin-bottom: 20px; }
+    .explain-card {
+      background: #fff; border: 1px solid var(--line); border-radius: var(--radius-xl);
+      padding: 20px; box-shadow: var(--shadow);
+    }
+    .explain-card h4 { font-size: 14px; font-weight: 700; color: var(--navy); margin: 0 0 6px; }
+    .explain-card p  { font-size: 13px; color: var(--muted); line-height: 1.6; margin: 0 0 10px; }
+    .formula-box {
+      font-family: 'JetBrains Mono',monospace; font-size: 12px; font-weight: 600;
+      padding: 7px 12px; border-radius: 6px; background: #f0f5fb;
+      border: 1px solid var(--line); color: var(--navy); display: inline-block;
+    }
+
+    /* Cross-sections */
+    .sim-textures { display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; margin-bottom: 20px; }
+    .tex-card {
+      background: #fff; border: 1px solid var(--line); border-radius: var(--radius-xl);
+      overflow: hidden; box-shadow: var(--shadow);
+    }
+    .tex-canvas { display: block; width: 100%; background: #0c1829; }
+    .tex-label { display: block; padding: 10px 14px; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); border-top: 1px solid var(--line); background: #fafcff; }
+
+    @media (max-width:1100px) {
+      .sim-panels  { grid-template-columns: 1fr; }
+      .sim-bottom  { grid-template-columns: 1fr; }
+      .sim-textures{ grid-template-columns: 1fr; }
+      .sim-explainer { grid-template-columns: 1fr; }
+      .sim-top-strip { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body data-page="simulation" class="sim-page">
+  <header class="site-header">
+    <div class="brand">
+      <div class="brand-mark">P</div>
+      <div class="brand-text"><h1>Phanovex</h1><p>DEM Physics Simulation</p></div>
+    </div>
+    <nav class="nav">
+      <a data-nav="home" href="index.html">Home</a>
+      <a data-nav="sensors" href="sensors.html">Sensors</a>
+      <a data-nav="simulation" href="simulation.html">Simulation</a>
+      <a data-nav="cluster" href="cluster.html">Cluster Learning</a>
+      <a data-nav="fleet" href="fleet.html">Fleet Console</a>
+    </nav>
+    <div class="status-pill">Physics Module</div>
+  </header>
+
+  <main class="site-shell page-stack">
+
+    <section>
+      <div class="section-header">
+        <div class="kicker">UHMWPE Liner Simulation</div>
+        <h2>Discrete Element Method — real physics</h2>
+        <p>Real-time DEM simulation of wet-ore particles on three UHMWPE liner surfaces. Capillary adhesion, Hertz contact mechanics, Coulomb friction, and 5 Hz vibration — all running live in the browser.</p>
+      </div>
+    </section>
+
+    <!-- Top KPI strip -->
+    <div class="sim-top-strip">
+      <div class="sim-kpi flat-accent">
+        <div class="sim-kpi-lbl">Flat — Retention</div>
+        <div class="sim-kpi-val" id="kpi-flat">100%</div>
+        <div class="sim-kpi-sub">Baseline surface</div>
+      </div>
+      <div class="sim-kpi groove-accent">
+        <div class="sim-kpi-lbl">V-Groove — Retention</div>
+        <div class="sim-kpi-val" id="kpi-groove">100%</div>
+        <div class="sim-kpi-sub">−60% contact area</div>
+      </div>
+      <div class="sim-kpi wave-accent">
+        <div class="sim-kpi-lbl">Waves+Groove — Retention</div>
+        <div class="sim-kpi-val" id="kpi-wave">100%</div>
+        <div class="sim-kpi-sub">−75% contact area</div>
+      </div>
+      <div class="sim-kpi ctrl-accent">
+        <div class="sim-kpi-lbl">Simulation Time</div>
+        <div class="sim-kpi-val" id="kpi-time">0.0s</div>
+        <div class="sim-kpi-sub" id="kpi-phase">Settling</div>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="sim-controls">
+      <button class="sim-btn primary" id="btn-start">
+        <svg viewBox="0 0 24 24"><polygon points="5,3 19,12 5,21"/></svg>Start Simulation
+      </button>
+      <button class="sim-btn" id="btn-pause" disabled>
+        <svg viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>Pause
+      </button>
+      <button class="sim-btn" id="btn-reset">
+        <svg viewBox="0 0 24 24"><polyline points="1,4 1,10 7,10"/><path d="M3.5 15a9 9 0 1 0 2.1-9.4L1 10"/></svg>Reset
+      </button>
+      <div class="sim-divider"></div>
+      <div class="sim-ctrl-group">
+        <label>Speed</label>
+        <input type="range" id="speed-slider" min="0.25" max="4" step="0.25" value="1">
+        <span class="sim-ctrl-val" id="speed-val">1×</span>
+      </div>
+      <div class="sim-ctrl-group">
+        <label>Particles</label>
+        <select id="particle-count">
+          <option value="200" selected>200</option>
+          <option value="400">400</option>
+          <option value="600">600</option>
+          <option value="800">800</option>
+        </select>
+      </div>
+      <div class="sim-ctrl-group">
+        <label>Tilt</label>
+        <span class="sim-ctrl-val" id="tilt-display">0°</span>
+      </div>
+      <div class="sim-status">
+        <span class="sim-status-dot" id="status-dot"></span>
+        <span id="status-text">Ready</span>
+      </div>
+    </div>
+
+    <!-- 3 simulation panels -->
+    <div class="sim-panels">
+      <div class="sim-panel">
+        <div class="sim-panel-header">
+          <span class="sim-panel-dot" style="background:#ef4444;box-shadow:0 0 8px rgba(239,68,68,.5)"></span>
+          <h3>Flat UHMWPE</h3>
+          <span class="sim-panel-tag tag-baseline">Baseline</span>
+        </div>
+        <div class="sim-canvas-wrap">
+          <canvas id="canvas-flat" width="520" height="300"></canvas>
+          <div class="ret-badge" id="ret-flat">100%</div>
+        </div>
+        <div class="sim-panel-footer">
+          <div class="sim-metric"><span class="sim-metric-lbl">Contact</span><span class="sim-metric-val bad">100%</span></div>
+          <div class="sim-metric"><span class="sim-metric-lbl">μ friction</span><span class="sim-metric-val bad">0.15</span></div>
+          <div class="sim-metric"><span class="sim-metric-lbl">Air gaps</span><span class="sim-metric-val bad">None</span></div>
+          <div class="sim-metric"><span class="sim-metric-lbl">Release α</span><span class="sim-metric-val bad">35°+</span></div>
+        </div>
+      </div>
+      <div class="sim-panel">
+        <div class="sim-panel-header">
+          <span class="sim-panel-dot" style="background:#3b82f6;box-shadow:0 0 8px rgba(59,130,246,.5)"></span>
+          <h3>Cactus V-Grooves</h3>
+          <span class="sim-panel-tag tag-improved">Improved</span>
+        </div>
+        <div class="sim-canvas-wrap">
+          <canvas id="canvas-grooved" width="520" height="300"></canvas>
+          <div class="ret-badge" id="ret-grooved">100%</div>
+        </div>
+        <div class="sim-panel-footer">
+          <div class="sim-metric"><span class="sim-metric-lbl">Contact</span><span class="sim-metric-val good">40%</span></div>
+          <div class="sim-metric"><span class="sim-metric-lbl">μ friction</span><span class="sim-metric-val good">0.10</span></div>
+          <div class="sim-metric"><span class="sim-metric-lbl">Air gaps</span><span class="sim-metric-val good">35%</span></div>
+          <div class="sim-metric"><span class="sim-metric-lbl">Release α</span><span class="sim-metric-val good">12°</span></div>
+        </div>
+      </div>
+      <div class="sim-panel">
+        <div class="sim-panel-header">
+          <span class="sim-panel-dot" style="background:#22c55e;box-shadow:0 0 8px rgba(34,197,94,.5)"></span>
+          <h3>Grooves + Bone Waves</h3>
+          <span class="sim-panel-tag tag-best">Best</span>
+        </div>
+        <div class="sim-canvas-wrap">
+          <canvas id="canvas-wave" width="520" height="300"></canvas>
+          <div class="ret-badge" id="ret-wave">100%</div>
+        </div>
+        <div class="sim-panel-footer">
+          <div class="sim-metric"><span class="sim-metric-lbl">Contact</span><span class="sim-metric-val best">25%</span></div>
+          <div class="sim-metric"><span class="sim-metric-lbl">μ friction</span><span class="sim-metric-val best">0.08</span></div>
+          <div class="sim-metric"><span class="sim-metric-lbl">Air gaps</span><span class="sim-metric-val best">55%</span></div>
+          <div class="sim-metric"><span class="sim-metric-lbl">Release α</span><span class="sim-metric-val best">8°</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Retention chart + results -->
+    <div class="sim-bottom">
+      <div class="sim-chart-card">
+        <div class="sim-chart-header">
+          <h3>Material Retention Over Time</h3>
+          <p>Fraction of ore remaining on tray · settling → tilt → hold at 45°</p>
+        </div>
+        <canvas id="chart-retention" width="800" height="260"></canvas>
+      </div>
+      <div class="sim-results-card">
+        <h3>Final Results</h3>
+        <div class="result-item">
+          <div class="result-item-top">
+            <span class="result-item-name"><span class="result-item-dot" style="background:#ef4444"></span>Flat UHMWPE</span>
+            <span class="result-item-val" id="final-flat">—</span>
+          </div>
+          <div class="result-bar-track"><div class="result-bar-fill" id="bar-flat" style="width:0%;background:linear-gradient(90deg,#991b1b,#ef4444)"></div></div>
+        </div>
+        <div class="result-item">
+          <div class="result-item-top">
+            <span class="result-item-name"><span class="result-item-dot" style="background:#3b82f6"></span>V-Grooves</span>
+            <span class="result-item-val" id="final-grooved">—</span>
+          </div>
+          <div class="result-bar-track"><div class="result-bar-fill" id="bar-grooved" style="width:0%;background:linear-gradient(90deg,#1e40af,#3b82f6)"></div></div>
+        </div>
+        <div class="result-item">
+          <div class="result-item-top">
+            <span class="result-item-name"><span class="result-item-dot" style="background:#22c55e"></span>Grooves+Waves</span>
+            <span class="result-item-val" id="final-wave">—</span>
+          </div>
+          <div class="result-bar-track"><div class="result-bar-fill" id="bar-wave" style="width:0%;background:linear-gradient(90deg,#065f46,#22c55e)"></div></div>
+        </div>
+        <div class="reduction-summary" id="reduction-summary" style="display:none">
+          <div class="reduction-row"><span class="reduction-lbl">V-Groove reduction</span><span class="reduction-val" id="red-grooved">—</span></div>
+          <div class="reduction-row"><span class="reduction-lbl">G+Wave reduction</span><span class="reduction-val" id="red-wave">—</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Physics explainer -->
+    <div class="sim-explainer">
+      <div class="explain-card">
+        <span class="icon-tile tone-red" data-icon="droplet"></span>
+        <h4>Capillary Adhesion Force</h4>
+        <p>Wet ore forms capillary bridges with the liner. Adhesion force is directly proportional to true contact area — cutting contact from 100% to 25% eliminates the suction effect.</p>
+        <span class="formula-box">F<sub>cap</sub> = (2γ cosθ / r) · A<sub>contact</sub></span>
+      </div>
+      <div class="explain-card">
+        <span class="icon-tile tone-amber" data-icon="gauge"></span>
+        <h4>Sliding Friction (Coulomb)</h4>
+        <p>Normal friction μ is amplified by the capillary adhesion pressing wet material into the surface. Reducing contact area reduces the required release angle from 35° to under 10°.</p>
+        <span class="formula-box">F<sub>f</sub> = μ · (mg cosα + F<sub>adh</sub>)</span>
+      </div>
+      <div class="explain-card">
+        <span class="icon-tile tone-green" data-icon="tilt"></span>
+        <h4>Release Angle Threshold</h4>
+        <p>The biomimetic wave+groove structure reduces effective friction μ<sub>eff</sub> so the release angle drops to &lt;10° — well inside the 45° operating tilt of any haul truck.</p>
+        <span class="formula-box">α<sub>release</sub> = arctan(μ<sub>eff</sub>)</span>
+      </div>
+    </div>
+
+    <!-- Surface cross-sections -->
+    <div class="sim-textures">
+      <div class="tex-card">
+        <canvas class="tex-canvas" id="tex-flat" width="400" height="160"></canvas>
+        <span class="tex-label">Flat UHMWPE — Full contact surface</span>
+      </div>
+      <div class="tex-card">
+        <canvas class="tex-canvas" id="tex-grooved" width="400" height="160"></canvas>
+        <span class="tex-label">Cactus V-Grooves — 40% contact · 35% air gaps</span>
+      </div>
+      <div class="tex-card">
+        <canvas class="tex-canvas" id="tex-wave" width="400" height="160"></canvas>
+        <span class="tex-label">Grooves + Bone Waves — 25% contact · 55% air gaps</span>
+      </div>
+    </div>
+
+  </main>
+
+  <footer class="site-footer">
+    <p><strong>Phanovex</strong> — UHMWPE Liner DEM Simulation</p>
+    <p class="footer-note">Viscoplastic thin-film model · Wet ore ρ=2000 kg/m³ · 45° tilt + 5 Hz vibration · Team REZO</p>
+  </footer>
+
+  <script src="simulation-engine.js"></script>
+</body>
+</html>

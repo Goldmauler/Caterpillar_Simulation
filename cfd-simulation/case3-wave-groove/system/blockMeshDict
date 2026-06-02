@@ -1,0 +1,64 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v2312                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Background mesh for snappyHexMesh
+// Extended below z=0 to accommodate groove depth (~5mm below)
+
+scale 1.0;
+
+vertices
+(
+    (-0.01  -0.01  -0.01)    // 0 - slightly extended
+    ( 1.01  -0.01  -0.01)    // 1
+    ( 1.01   0.51  -0.01)    // 2
+    (-0.01   0.51  -0.01)    // 3
+    (-0.01  -0.01   0.16)    // 4
+    ( 1.01  -0.01   0.16)    // 5
+    ( 1.01   0.51   0.16)    // 6
+    (-0.01   0.51   0.16)    // 7
+);
+
+blocks
+(
+    // Coarser background mesh: snappyHexMesh will refine near surface
+    hex (0 1 2 3 4 5 6 7) (100 50 30)
+    simpleGrading (1 1 1)
+);
+
+edges
+(
+);
+
+boundary
+(
+    allBoundary
+    {
+        type patch;
+        faces
+        (
+            (0 1 2 3)
+            (4 5 6 7)
+            (0 3 7 4)
+            (1 2 6 5)
+            (0 1 5 4)
+            (2 3 7 6)
+        );
+    }
+);
+
+mergePatchPairs
+(
+);

@@ -1,0 +1,35 @@
+#!/bin/bash
+#------------------------------------------------------------------------------
+# Allrun script for Case 1: Flat UHMWPE Surface
+# OpenFOAM v2312 (ESI)
+#------------------------------------------------------------------------------
+cd "${0%/*}" || exit 1
+. ${WM_PROJECT_DIR:?}/bin/tools/RunFunctions
+
+echo "============================================"
+echo "  Case 1: Flat UHMWPE Liner Surface"
+echo "  Solver: interFoam (VOF + Herschel-Bulkley)"
+echo "============================================"
+
+# 1. Copy initial conditions
+restore0Dir
+
+# 2. Generate mesh
+runApplication blockMesh
+
+# 3. Check mesh quality
+runApplication checkMesh
+
+# 4. Set initial ore bed (50mm layer)
+runApplication setFields
+
+# 5. Run simulation
+echo "Running interFoam (serial)..."
+echo "  End time: 6.0s"
+echo "  Phases: ore (Herschel-Bulkley) + air"
+runApplication interFoam
+
+echo "============================================"
+echo "  Case 1 complete!"
+echo "  Results in time directories: 0/ to 6/"
+echo "============================================"

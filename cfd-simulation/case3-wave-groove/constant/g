@@ -1,0 +1,32 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v2312                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       uniformDimensionedVectorField;
+    object      g;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Initial gravity (vertical, before tilt)
+// The time-varying gravity (tilt + vibration) is handled via
+// coded function object in system/controlDict
+//
+// Tilt schedule:
+//   t = 0-1s:    Settling phase, theta = 0°
+//   t = 1-4s:    Linear tilt 0° -> 45°
+//   t = 4-6s:    Hold at 45° for drainage
+//
+// Vibration: 5 Hz, 0.5 m/s² amplitude (haul road simulation)
+//   a_vib = 0.5 * sin(2*pi*5*t) applied normal to surface
+
+dimensions      [0 1 -2 0 0 0 0];
+value           (0 0 -9.81);
+
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //

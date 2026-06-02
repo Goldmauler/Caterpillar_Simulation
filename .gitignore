@@ -1,0 +1,24 @@
+# Python virtual environment
+.venv/
+venv/
+env/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# VS Code
+.vscode/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Blender working files (too large for GitHub LFS)
+*.blend
+*.blend1
+
+# Oversized unnamed GLB exports
+Untitled.glb

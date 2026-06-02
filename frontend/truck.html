@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Truck Viewer — Phanovex</title>
+  <meta name="description" content="Interactive 3D viewer for the Caterpillar 797F with sensor overlays and liner toggle.">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="app.js"></script>
+</head>
+<body data-page="truck">
+  <header class="site-header">
+    <div class="brand">
+      <div class="brand-mark">P</div>
+      <div class="brand-text"><h1>Phanovex</h1><p>3D Truck Viewer</p></div>
+    </div>
+    <nav class="nav">
+      <a data-nav="home" href="index.html">Home</a>
+      <a data-nav="truck" href="truck.html">Truck Viewer</a>
+      <a data-nav="sensors" href="sensors.html">Sensors</a>
+      <a data-nav="simulation" href="../cfd-simulation/visualization/index.html">Simulation</a>
+      <a data-nav="cluster" href="cluster.html">Cluster Learning</a>
+      <a data-nav="fleet" href="fleet.html">Fleet Training</a>
+    </nav>
+    <div class="status-pill">3D Module</div>
+  </header>
+
+  <main class="site-shell page-stack">
+    <section>
+      <div class="section-header">
+        <div class="kicker">Hero Module</div>
+        <h2>Caterpillar 797F — Interactive 3D View</h2>
+        <p>Explore the truck with sensor overlays, liner toggle, and orbit controls. The viewer loads the real GLB model and renders sensor glow points at their installed positions.</p>
+      </div>
+      <div class="badge-row" style="justify-content:center;margin-bottom:20px;">
+        <span class="badge">Live sensor glow</span>
+        <span class="badge">Before / after liner</span>
+        <span class="badge">Bloom + grain</span>
+        <span class="badge">Orbit controls</span>
+      </div>
+    </section>
+
+    <section class="grid-2">
+      <div class="iframe-wrap">
+        <iframe src="../threejs_component/index.html" title="Truck viewer"></iframe>
+      </div>
+      <div class="page-stack">
+        <div class="panel">
+          <h2 class="card-title">Demo Snapshot</h2>
+          <div class="compact-list">
+            <div class="compact-item"><strong>Vision carryback</strong><span>2.46% residual detected</span></div>
+            <div class="compact-item"><strong>Weight</strong><span>5.9 t payload state</span></div>
+            <div class="compact-item"><strong>Risk cluster</strong><span>Cluster 4 — Critical</span></div>
+            <div class="compact-item"><strong>Moisture</strong><span>6.41% — high adhesion</span></div>
+          </div>
+        </div>
+        <div class="panel">
+          <h2 class="card-title">Sensor Positions</h2>
+          <p>Weight, pressure, and moisture cues light up around the dump body. The vision camera sits rear-mounted for post-dump analysis. IR sensor enhances detection under low-light conditions.</p>
+          <div class="metric-bar" style="margin-top:14px;"><span style="width:82%"></span></div>
+          <div class="footer-note">Model integrity: 82% — retries until fully loaded</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p><strong>Phanovex</strong> — 3D Truck Viewer</p>
+    <p class="footer-note">Team REZO | Caterpillar Tech Challenge 2026</p>
+  </footer>
+</body>
+</html>

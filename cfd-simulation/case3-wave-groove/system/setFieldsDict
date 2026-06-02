@@ -1,0 +1,36 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v2312                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      setFieldsDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+defaultFieldValues
+(
+    volScalarFieldValue alpha.ore 0     // Default: air everywhere
+);
+
+regions
+(
+    // Ore bed: 50mm thick layer on the bottom surface
+    // Represents the loaded material in the truck tray
+    boxToCell
+    {
+        box (0 0 0) (1.0 0.5 0.05);    // Full base, 50mm height
+        fieldValues
+        (
+            volScalarFieldValue alpha.ore 1    // Fully filled with ore
+        );
+    }
+);
+
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //

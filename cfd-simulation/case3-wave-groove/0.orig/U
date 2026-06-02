@@ -1,0 +1,62 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v2312                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volVectorField;
+    object      U;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+dimensions      [0 1 -1 0 0 0 0];
+
+internalField   uniform (0 0 0);
+
+boundaryField
+{
+    bottomWall
+    {
+        // UHMWPE low-friction wall
+        // Partial slip models the low friction coefficient (0.10-0.15)
+        // valueFraction = 1 - mu_friction = 1 - 0.125 = 0.875
+        // This allows ~87.5% of the tangential velocity (low friction)
+        type            partialSlip;
+        valueFraction   uniform 0.875;
+        value           uniform (0 0 0);
+    }
+
+    topAtmosphere
+    {
+        type            pressureInletOutletVelocity;
+        value           uniform (0 0 0);
+    }
+
+    outlet
+    {
+        type            pressureInletOutletVelocity;
+        value           uniform (0 0 0);
+    }
+
+    inlet
+    {
+        type            noSlip;
+    }
+
+    leftWall
+    {
+        type            slip;
+    }
+
+    rightWall
+    {
+        type            slip;
+    }
+}
+
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //

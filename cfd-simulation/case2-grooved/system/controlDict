@@ -1,0 +1,169 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v2312                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      controlDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+application     interFoam;
+
+startFrom       startTime;
+startTime       0;
+
+stopAt          endTime;
+endTime         6.0;     // 1s settle + 3s tilt + 2s drain
+
+deltaT          1e-4;    // Initial timestep (adaptive CFL will adjust)
+
+writeControl    adjustableRunTime;
+writeInterval   0.1;     // Write every 0.1s = 60 snapshots
+
+purgeWrite      0;       // Keep all time directories
+
+writeFormat     ascii;
+writePrecision  8;
+writeCompression off;
+
+timeFormat      general;
+timePrecision   6;
+
+runTimeModifiable yes;
+
+adjustTimeStep  yes;
+maxCo           0.5;     // Max Courant number
+maxAlphaCo      0.25;    // Max interface Courant number
+maxDeltaT       5e-3;    // Max timestep
+
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+functions
+{
+    // ================================================================
+    // TIME-VARYING GRAVITY: Tilt simulation + haul road vibration
+    // ================================================================
+    gravityTilt
+    {
+        type            coded;
+        libs            (utilityFunctionObjects);
+        name            gravityTiltVibration;
+
+        // Execute every timestep
+        executeControl  timeStep;
+        executeInterval 1;
+        writeControl    timeStep;
+        writeInterval   1;
+
+        codeExecute
+        #{
+            // Access time
+            const scalar t = mesh().time().value();
+            const scalar pi = Foam::constant::mathematical::pi;
+
+            // ---- TILT SCHEDULE ----
+            // t = 0-1s:   Settling, theta = 0°
+            // t = 1-4s:   Linear tilt 0° -> 45°
+            // t = 4-6s:   Hold at 45°
+            scalar thetaDeg = 0.0;
+            if (t < 1.0)
+            {
+                thetaDeg = 0.0;
+            }
+            else if (t < 4.0)
+            {
+                thetaDeg = 45.0 * (t - 1.0) / 3.0;
+            }
+            else
+            {
+                thetaDeg = 45.0;
+            }
+
+            scalar theta = thetaDeg * pi / 180.0;
+
+            // ---- VIBRATION ----
+            // 5 Hz, 0.5 m/s² amplitude (haul road)
+            scalar vibFreq = 5.0;        // Hz
+            scalar vibAmp = 0.5;         // m/s²
+            scalar vibAccel = vibAmp * Foam::sin(2.0 * pi * vibFreq * t);
+
+            // ---- GRAVITY VECTOR ----
+            // Tilt rotates gravity in x-z plane
+            // g_x = 9.81 * sin(theta) [downhill component]
+            // g_z = -9.81 * cos(theta) [normal component]
+            // Vibration added to z-component (normal to surface)
+            scalar gMag = 9.81;
+            vector gVec
+            (
+                gMag * Foam::sin(theta),          // x: downhill
+                0.0,                                // y: lateral (zero)
+                -gMag * Foam::cos(theta) + vibAccel // z: normal + vibration
+            );
+
+            // Update gravity field
+            uniformDimensionedVectorField& g =
+                const_cast<uniformDimensionedVectorField&>
+                (
+                    mesh().lookupObject<uniformDimensionedVectorField>("g")
+                );
+
+            g = dimensionedVector("g", dimAcceleration, gVec);
+
+            if (mesh().time().timeIndex() % 100 == 0)
+            {
+                Info<< "Tilt angle: " << thetaDeg << " deg, "
+                    << "g = " << gVec << endl;
+            }
+        #};
+    }
+
+    // ================================================================
+    // RETENTION MONITORING: Track ore volume remaining on surface
+    // ================================================================
+    oreRetention
+    {
+        type            volFieldValue;
+        libs            (fieldFunctionObjects);
+
+        writeControl    timeStep;
+        writeInterval   10;
+
+        // Integrate ore phase fraction over entire domain
+        regionType      all;
+        operation       volIntegrate;
+        fields          (alpha.ore);
+
+        // Write to file
+        log             true;
+        writeFields     false;
+    }
+
+    // ================================================================
+    // SURFACE RETENTION: Ore fraction at bottom wall
+    // ================================================================
+    wallRetention
+    {
+        type            surfaceFieldValue;
+        libs            (fieldFunctionObjects);
+
+        writeControl    timeStep;
+        writeInterval   10;
+
+        regionType      patch;
+        name            bottomWall;
+        operation       areaAverage;
+        fields          (alpha.ore);
+
+        log             true;
+        writeFields     false;
+    }
+}
+
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //

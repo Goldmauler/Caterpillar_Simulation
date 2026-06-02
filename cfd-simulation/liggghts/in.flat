@@ -1,0 +1,134 @@
+# LIGGGHTS Input Script: Flat UHMWPE Surface (Case 1)
+# =====================================================
+# DEM simulation of wet ore particles on flat UHMWPE liner
+# during dump truck tilt from 0 to 45 degrees.
+#
+# Usage: mpirun -np 8 liggghts -in in.flat
+# Runtime: ~30 min on 8 cores
+
+# --- Initialization ---
+atom_style      granular
+atom_modify     map array
+boundary        f f f
+newton          off
+communicate     single vel yes
+
+units           si
+processors      2 2 2
+
+# --- Domain ---
+region          domain block 0.0 1.05 0.0 0.55 -0.01 0.20 units box
+create_box      2 domain
+
+# --- Neighbor list ---
+neighbor        0.005 bin
+neigh_modify    delay 0
+
+# --- Material Properties ---
+# Type 1: Ore particles (wet fine ore/clay)
+# Type 2: UHMWPE wall
+fix  m1 all property/global youngsModulus peratomtype 1e7 5e8
+fix  m2 all property/global poissonsRatio peratomtype 0.3 0.4
+fix  m3 all property/global coefficientRestitution peratomtypepair 2 &
+     0.5 0.6 &
+     0.6 0.7
+fix  m4 all property/global coefficientFriction peratomtypepair 2 &
+     0.5 0.12 &
+     0.12 0.3
+fix  m5 all property/global coefficientRollingFriction peratomtypepair 2 &
+     0.1 0.05 &
+     0.05 0.02
+
+# --- Contact Model: Hertz with JKR cohesion ---
+pair_style  gran model hertz tangential history cohesion sjkr
+pair_coeff  * *
+
+# --- JKR Cohesion Energy ---
+# Wet ore has significant cohesion; UHMWPE is hydrophobic (low adhesion)
+fix  m6 all property/global cohesionEnergyDensity peratomtypepair 2 &
+     5000 500 &
+     500 0
+
+# --- Timestep ---
+timestep    5e-6
+
+# --- Gravity (initial: vertical) ---
+fix  grv all gravity 9.81 vector 0 0 -1
+
+# --- Import flat tray mesh ---
+fix  tray all mesh/surface file ../stl/tray_flat.stl type 2 &
+     scale 1.0
+
+# --- Wall contact ---
+fix  wall all wall/gran model hertz tangential history cohesion sjkr &
+     mesh n_meshes 1 meshes tray
+
+# --- Particle Insertion ---
+# Random packing of polydisperse spheres
+region  insert_region block 0.02 0.98 0.02 0.48 0.01 0.08 units box
+
+fix  pts1 all particletemplate/sphere 15485863 atom_type 1 &
+     density constant 2000 radius constant 0.001
+fix  pts2 all particletemplate/sphere 15485867 atom_type 1 &
+     density constant 2000 radius constant 0.0015
+fix  pts3 all particletemplate/sphere 15485869 atom_type 1 &
+     density constant 2000 radius constant 0.002
+fix  pts4 all particletemplate/sphere 15485891 atom_type 1 &
+     density constant 2000 radius constant 0.0025
+
+fix  pdd all particledistribution/discrete 86028157 4 &
+     pts1 0.25 pts2 0.35 pts3 0.25 pts4 0.15
+
+fix  ins all insert/pack seed 86028121 distributiontemplate pdd &
+     maxattempt 200 insert_every once overlapcheck yes &
+     all_in yes vel constant 0 0 0 &
+     region insert_region particles_in_region 8000
+
+# --- Settle phase: run 1 second ---
+run  200000
+
+# --- Tilt simulation (rotate gravity 0->45 deg over 5 seconds) ---
+# Use variable to ramp angle
+variable  tilt_time equal (step*dt-1.0)
+variable  tilt_frac equal "v_tilt_time / 5.0"
+variable  angle     equal "45.0 * v_tilt_frac * (v_tilt_frac > 0) * (v_tilt_frac < 1) + 45.0 * (v_tilt_frac >= 1)"
+variable  angle_rad equal "v_angle * PI / 180.0"
+variable  gx        equal "9.81 * sin(v_angle_rad)"
+variable  gz        equal "-9.81 * cos(v_angle_rad)"
+# Vibration: 5Hz, 0.3 m/s^2
+variable  vib       equal "0.3 * sin(2*PI*5.0*step*dt)"
+variable  gz_vib    equal "v_gz + v_vib"
+
+# Update gravity every 100 steps
+fix  tilt_grav all gravity 9.81 vector 0 0 -1
+
+# --- Output ---
+# Dump particle positions for ParaView
+dump  dmp all custom/vtk 5000 post/flat_*.vtk &
+      id type x y z vx vy vz radius
+
+# Thermo output
+thermo_style  custom step atoms ke cpu
+thermo        10000
+thermo_modify lost ignore norm no
+
+# --- Run tilt + drain (6 seconds) ---
+# We update gravity via fix_modify in a loop
+variable  t_step loop 1200
+label     tilt_loop
+  # Compute current angle
+  variable  cur_t equal ${t_step}*0.005
+  variable  cur_angle equal "45.0 * (v_cur_t / 5.0) * (v_cur_t < 5.0) + 45.0 * (v_cur_t >= 5.0)"
+  variable  cur_rad equal "v_cur_angle * PI / 180.0"
+  variable  cur_gx equal "sin(v_cur_rad)"
+  variable  cur_gz equal "-cos(v_cur_rad)"
+  variable  cur_vib equal "0.3/9.81 * sin(2*PI*5.0*(1.0+v_cur_t))"
+  variable  cur_gz_tot equal "v_cur_gz + v_cur_vib"
+  fix_modify grv vector ${cur_gx} 0 ${cur_gz_tot}
+  run 1000
+next t_step
+jump SELF tilt_loop
+
+# --- Final output ---
+write_dump all custom post/flat_final.dump &
+     id type x y z vx vy vz radius

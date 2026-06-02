@@ -1,0 +1,121 @@
+===============================================================================
+TRUCK RETROFIT VISUALIZATION - 90-SECOND QUICK START
+===============================================================================
+
+READY TO GO? HERE'S THE NUTSHELL:
+
+1. Go to MESHY.AI (sign up free)
+2. Copy prompts from MESHY_PROMPTS.md → paste into Meshy → Generate models
+3. Download .blend files → save to C:\Users\vimal\Desktop\proto\models\
+4. Open Blender → Scripting tab → Open blender_retrofit_simulator.py → Press Alt+P
+5. Watch it work automatically → Renders appear in renders\ folder
+
+THAT'S IT. AI does 90%, script does the rest.
+
+===============================================================================
+FILE STRUCTURE CREATED:
+===============================================================================
+
+proto/
+├── MESHY_PROMPTS.md ..................... Copy-paste AI generation prompts
+├── blender_retrofit_simulator.py ........ Automation script (just press play)
+├── SETUP_GUIDE.md ....................... Detailed walkthrough
+├── QUICK_START.txt ...................... This file
+├── models/ ............................. Download AI models HERE
+└── renders/ ............................ Output videos appear HERE
+
+===============================================================================
+STEP-BY-STEP (Detailed in SETUP_GUIDE.md):
+===============================================================================
+
+PART 1: AI MODEL GENERATION (30-60 min, mostly waiting)
+  → Sign up Meshy.ai (free tier)
+  → Copy 3 truck prompts from MESHY_PROMPTS.md
+  → Copy 5 retrofit prompts from MESHY_PROMPTS.md
+  → Generate all 8 models (takes 2-5 min each, do in parallel tabs)
+  → Download as .blend files to models/ folder
+
+PART 2: BLENDER AUTOMATION (20-30 min, fully automated)
+  → Install Blender 4.0+ (free download)
+  → Open Blender
+  → Scripting tab → Open blender_retrofit_simulator.py
+  → Press Alt+P
+  → Script automatically:
+     • Imports all truck + retrofit combos
+     • Positions retrofits on trucks
+     • Runs physics simulation (retrofit drops & locks)
+     • Sets up professional lighting
+     • Renders animations
+  → Check renders/ folder for output .mp4 files
+
+PART 3: OPTIONAL MAX REALISM (30-45 min)
+  → Export from Blender to .fbx/.glb
+  → Import to Unreal Engine 5 (free)
+  → Enable Lumen (real-time raytracing)
+  → Play interactive real-time demo
+
+===============================================================================
+EXPECTED RESULTS:
+===============================================================================
+
+Output: 15 high-quality videos showing:
+  ✓ Photorealistic trucks + retrofits
+  ✓ Physics simulation of retrofit fitting
+  ✓ Professional industrial lighting
+  ✓ High-quality materials & reflections
+  ✓ 1920x1080 resolution
+  ✓ Ready for hackathon presentation/demo
+
+===============================================================================
+CUSTOMIZATION OPTIONS (All in SETUP_GUIDE.md):
+===============================================================================
+
+Edit blender_retrofit_simulator.py to:
+  • Change physics (mass, gravity, friction)
+  • Adjust lighting (brightness, angles, colors)
+  • Modify camera (zoom, angle, position)
+  • Change render quality (samples, resolution)
+  • Adjust simulation duration (faster/slower fitting)
+
+===============================================================================
+TROUBLESHOOTING:
+===============================================================================
+
+Problem: Models not importing?
+  → Check files are in C:\Users\vimal\Desktop\proto\models\
+  → Filenames must match exactly: truck_cat797f.blend, retrofit_dumbed.blend, etc.
+
+Problem: Render taking too long?
+  → Reduce samples: line 138, change 256 → 128
+  → Reduce resolution: line 130, change 1920×1080 → 1280×720
+
+Problem: Out of Meshy credits?
+  → Wait for monthly reset OR buy more ($10) OR use Tripo3D alternative
+
+Full troubleshooting: See SETUP_GUIDE.md
+
+===============================================================================
+HACKATHON TIPS:
+===============================================================================
+
+1. Render multiple truck-retrofit combos (25 total scenarios possible)
+2. Use best truck + best retrofit for highlight video
+3. Add text overlay in video editor (DaVinci Resolve - free)
+4. Export to GIF for social media
+5. Time permitting: Run Unreal demo for WOW factor
+
+===============================================================================
+FILES PROVIDED:
+===============================================================================
+
+✓ MESHY_PROMPTS.md ................. 3 truck + 5 retrofit prompts (copy-paste)
+✓ blender_retrofit_simulator.py ... Blender automation script
+✓ SETUP_GUIDE.md .................. Full detailed walkthrough (15 min read)
+✓ QUICK_START.txt ................. This file
+
+NEXT: Open SETUP_GUIDE.md for detailed instructions, or jump straight to Step 1.
+
+===============================================================================
+Questions? See SETUP_GUIDE.md or check documentation links in that file.
+Ready? Let's go! 🚀
+===============================================================================

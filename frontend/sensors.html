@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sensors — Phanovex</title>
+  <meta name="description" content="Complete sensor platform for the Phanovex carry-back detection system with blueprint-style illustrations.">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="icons.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body data-page="sensors">
+  <header class="site-header">
+    <div class="brand">
+      <div class="brand-mark">P</div>
+      <div class="brand-text"><h1>Phanovex</h1><p>Sensor Platform</p></div>
+    </div>
+    <nav class="nav">
+      <a data-nav="home" href="index.html">Home</a>
+      <a data-nav="sensors" href="sensors.html">Sensors</a>
+      <a data-nav="simulation" href="simulation.html">Simulation</a>
+      <a data-nav="cluster" href="cluster.html">Cluster Learning</a>
+      <a data-nav="fleet" href="fleet.html">Fleet Console</a>
+    </nav>
+    <div class="status-pill">Sensor Module</div>
+  </header>
+
+  <main class="site-shell page-stack">
+    <section>
+      <div class="section-header">
+        <div class="kicker">Layer 1 — On-Truck Hardware</div>
+        <h2>Self-calibrating sensor fusion layer</h2>
+        <p>Ten sensor types fused into one data stream. Each sensor is industrial-grade, IP68 rated, and tested against the harshest mining environments.</p>
+      </div>
+    </section>
+
+    <section>
+      <div class="section-header" style="margin-top:8px;">
+        <div class="kicker">Primary Sensors</div>
+        <h2>Core detection hardware</h2>
+        <p>The four primary streams that feed directly into the sensor fusion core for carry-back risk assessment.</p>
+      </div>
+      <div class="sensor-grid">
+        <div class="sensor-card">
+          <img class="sensor-card-img" src="sensor_vision_camera.png" alt="IP68 Stereo-Vision Camera">
+          <div class="sensor-card-body">
+            <h3><span data-icon="eye"></span> IP68 Stereo-Vision Camera</h3>
+            <p>Rear-mounted stereo camera detects residual material patterns post-dump. Provides RGB texture plus depth estimation for CNN-based residual detection.</p>
+            <span class="badge">Stereo RGB + Depth · IP68</span>
+          </div>
+        </div>
+        <div class="sensor-card">
+          <img class="sensor-card-img" src="sensor_load_cell.png" alt="Load Cell Array">
+          <div class="sensor-card-body">
+            <h3><span data-icon="scale"></span> Load Cell Array</h3>
+            <p>Monitors weight deltas between dump cycles to identify abnormal retention. Dual redundancy ensures reliability in vibration-heavy mining operations.</p>
+            <span class="badge">Dual redundancy · ±0.5%</span>
+          </div>
+        </div>
+        <div class="sensor-card">
+          <img class="sensor-card-img" src="sensor_hydraulic.png" alt="Hydraulic Pressure Sensor">
+          <div class="sensor-card-body">
+            <h3><span data-icon="gauge"></span> Hydraulic Pressure Sensor</h3>
+            <p>Logs pressure curves from the hoist system to indicate incomplete discharge behaviour. Anomalous curves trigger pre-dump risk-score elevation.</p>
+            <span class="badge">Pressure curve · Sealed</span>
+          </div>
+        </div>
+        <div class="sensor-card">
+          <img class="sensor-card-img" src="sensor_moisture.png" alt="Moisture Index Sensor">
+          <div class="sensor-card-body">
+            <h3><span data-icon="droplet"></span> Moisture Index Sensor</h3>
+            <p>Estimates adhesion risk from material moisture content. Higher moisture means higher capillary adhesion which means higher carry-back probability.</p>
+            <span class="badge">±2% · Auto-calibrated</span>
+          </div>
+        </div>
+        <div class="sensor-card">
+          <img class="sensor-card-img" src="sensor_ir_camera.png" alt="Infrared Night-Vision Sensor">
+          <div class="sensor-card-body">
+            <h3><span data-icon="thermo"></span> Infrared Night-Vision</h3>
+            <p>Near-IR (0.7–1.4 μm) and thermal IR (8–14 μm) bands fuse with RGB and depth for reliable perception in low-light or night conditions.</p>
+            <span class="badge">0.7–14 μm · All conditions</span>
+          </div>
+        </div>
+        <div class="sensor-card">
+          <img class="sensor-card-img" src="sensor_edge_computer.png" alt="Edge Compute Unit">
+          <div class="sensor-card-body">
+            <h3><span data-icon="cpu"></span> Edge Compute Unit</h3>
+            <p>Central hub for sensor fusion, AI inference, and data logging. Jetson and ARM accelerators with CAN, Ethernet, and wireless backhaul.</p>
+            <span class="badge">Jetson · ARM · GPU</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="section-header">
+        <div class="kicker">Supporting Sensors</div>
+        <h2>Structural &amp; environmental monitoring</h2>
+        <p>Additional sensors for structural health, environmental conditions, and system telemetry.</p>
+      </div>
+      <div class="sensor-grid">
+        <div class="sensor-card">
+          <img class="sensor-card-img" src="sensor_tilt_angle.png" alt="Tilt Angle Sensor">
+          <div class="sensor-card-body">
+            <h3><span data-icon="tilt"></span> Tilt Angle Sensor</h3>
+            <p>MEMS inclinometer tracks truck-bed angle during the dump cycle and feeds the release-angle threshold calculation α<sub>release</sub> = arctan(μ<sub>eff</sub>).</p>
+            <span class="badge">MEMS · ±0.1°</span>
+          </div>
+        </div>
+        <div class="sensor-card">
+          <img class="sensor-card-img" src="sensor_strain_gauge.png" alt="Strain Gauge">
+          <div class="sensor-card-body">
+            <h3><span data-icon="activity"></span> Strain Gauge Array</h3>
+            <p>Monitors structural stress on tray and hinge points. Feeds the predictive maintenance engine for hoist cylinder and tray wear estimation.</p>
+            <span class="badge">Structural health</span>
+          </div>
+        </div>
+        <div class="sensor-card">
+          <img class="sensor-card-img" src="sensor_temperature.png" alt="Temperature Sensor">
+          <div class="sensor-card-body">
+            <h3><span data-icon="thermo"></span> Bed Temperature Sensor</h3>
+            <p>Thermocouple monitoring of bed surface temperature. Temperature affects material viscosity and adhesion characteristics.</p>
+            <span class="badge">−40°C to 250°C</span>
+          </div>
+        </div>
+        <div class="sensor-card">
+          <img class="sensor-card-img" src="sensor_vibration.png" alt="Vibration Sensor">
+          <div class="sensor-card-body">
+            <h3><span data-icon="wave"></span> Vibration Accelerometer</h3>
+            <p>Piezoelectric accelerometer for 5 Hz vibration monitoring during dump. Vibration aids material release; the sensor confirms it is being applied correctly.</p>
+            <span class="badge">Piezo · 3-axis</span>
+          </div>
+        </div>
+        <div class="sensor-card">
+          <img class="sensor-card-img" src="sensor_can_bus.png" alt="CAN Bus Module">
+          <div class="sensor-card-body">
+            <h3><span data-icon="network"></span> CAN Bus Communication</h3>
+            <p>Industrial CAN 2.0B networking connects all sensors to the edge compute unit at 1 Mbps real-time data streaming.</p>
+            <span class="badge">CAN 2.0B · 1 Mbps</span>
+          </div>
+        </div>
+        <div class="sensor-card">
+          <img class="sensor-card-img" src="sensor_edge_computer.png" alt="Edge Compute Unit">
+          <div class="sensor-card-body">
+            <h3><span data-icon="cpu"></span> Edge Compute &amp; Data Logger</h3>
+            <p>Central hub for sensor fusion, AI inference, and data logging. Jetson/ARM-based with GPU acceleration. CAN, Ethernet, and wireless connectivity.</p>
+            <span class="badge">Jetson · ARM · GPU</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p><strong>Phanovex</strong> — Sensor Platform</p>
+    <p class="footer-note">Team REZO · Caterpillar Tech Challenge 2026</p>
+  </footer>
+</body>
+</html>

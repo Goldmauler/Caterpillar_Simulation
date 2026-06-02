@@ -1,0 +1,68 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v2312                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      transportProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Phase 1: Wet ore slurry (cohesive, dense, viscoplastic)
+phases (ore air);
+
+ore
+{
+    transportModel  HerschelBulkley;
+
+    HerschelBulkleyCoeffs
+    {
+        // Yield stress (Pa) - cohesion of wet fine ore/clay
+        // tau0 = 100 Pa represents moderate cohesion of moist mining fines
+        tau0        tau0 [0 2 -2 0 0 0 0] 100;
+
+        // Consistency index (Pa.s) - plastic viscosity
+        k           k [0 2 -1 0 0 0 0] 1.0;
+
+        // Power-law index (n=1 for Bingham plastic behavior)
+        n           n [0 0 0 0 0 0 0] 1.0;
+
+        // Regularization: viscosity at very low shear rate
+        // Prevents numerical singularity at zero shear
+        nu0         nu0 [0 2 -1 0 0 0 0] 100.0;
+    }
+
+    // Density of wet ore: 2000 kg/m3 (range 1800-2200)
+    rho         2000;
+
+    // Kinematic viscosity (initial estimate, overridden by HB model)
+    nu          nu [0 2 -1 0 0 0 0] 5e-4;
+}
+
+// Phase 2: Air (Newtonian)
+air
+{
+    transportModel  Newtonian;
+
+    // Air density
+    rho         1.225;
+
+    // Kinematic viscosity of air at 20°C
+    nu          nu [0 2 -1 0 0 0 0] 1.48e-05;
+}
+
+// Surface tension between ore slurry and air
+sigma       sigma [1 0 -2 0 0 0 0] 0.05;
+
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+// UHMWPE Wall Properties (for reference in BC setup):
+// - Coefficient of friction: 0.10 - 0.15
+// - Contact angle (hydrophobic): 110° - 120°
+// - These are applied via boundary conditions in 0/ directory
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //

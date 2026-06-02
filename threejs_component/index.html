@@ -1,0 +1,358 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Phanovex 3D Viewer</title>
+    <style>
+      html,body{margin:0;height:100%;background:#ffffff;color:#111827;overflow:hidden}
+      #scene{width:100%;height:100%;position:relative}
+      .overlay{position:absolute;left:18px;top:14px;color:#111827;font-family:Arial,Helvetica,sans-serif;z-index:5}
+      .badge{background:#fff;padding:6px 10px;border-radius:6px;color:#9a7400;margin-right:8px;border:1px solid rgba(17,24,39,.1);box-shadow:0 8px 24px rgba(17,24,39,.08)}
+      .status{background:rgba(255,255,255,.85);padding:8px 10px;border-radius:8px;border:1px solid rgba(17,24,39,.08);margin-top:8px;display:inline-block}
+      #lens-dirt{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:multiply;opacity:.08;z-index:4}
+      #model-status{position:absolute;right:18px;top:14px;z-index:5;padding:8px 12px;border-radius:999px;background:rgba(255,255,255,.92);border:1px solid rgba(17,24,39,.12);color:#111827;font-size:12px;box-shadow:0 8px 24px rgba(17,24,39,.08)}
+      #help{position:absolute;right:18px;bottom:14px;z-index:5;color:#4b5563;font:12px/1.4 Arial,Helvetica,sans-serif;text-align:right;max-width:240px}
+    </style>
+  </head>
+  <body>
+    <div id="scene"></div>
+    <img id="lens-dirt" alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" />
+    <div class="overlay">
+      <span class="badge">Live Sensor Data</span>
+      <span id="risk" class="status">Risk: --%</span>
+      <div id="cluster" class="status" style="display:block;margin-top:8px">Cluster --</div>
+    </div>
+    <div id="model-status">Loading truck model...</div>
+    <div id="help">Drag to orbit. Scroll to zoom. Press D for dump animation. Press R to reset camera.</div>
+
+      <script src="./vendor/global/three.min.js"></script>
+      <script src="./vendor/global/OrbitControls.js"></script>
+      <script src="./vendor/global/GLTFLoader.js"></script>
+    <script>
+      const params = new URLSearchParams(window.location.search);
+      const requestedModel = params.get('model');
+      const requestedLabel = params.get('label') || 'Truck model';
+      const SENSOR_DATA = (() => {
+        const raw = '%%SENSOR_DATA%%';
+        if (raw === '%%SENSOR_DATA%%') {
+          return {
+            "vision_carryback_%": 2.46,
+            weight_kg: 5936,
+            pressure_bar: 2.923,
+            "moisture_%": 6.41,
+            "risk_%": 99,
+            cluster: 4,
+            before_after: 'before'
+          };
+        }
+        return JSON.parse(raw);
+      })();
+      const BEFORE_AFTER = '%%BEFORE_AFTER%%' === '%%BEFORE_AFTER%%' ? 'before' : '%%BEFORE_AFTER%%';
+      const ENABLE_LENS = '%%ENABLE_LENS%%' === '%%ENABLE_LENS%%' ? true : '%%ENABLE_LENS%%' === 'true';
+      const ENABLE_GRAIN = '%%ENABLE_GRAIN%%' === '%%ENABLE_GRAIN%%' ? true : '%%ENABLE_GRAIN%%' === 'true';
+
+      const container = document.getElementById('scene');
+      const statusEl = document.getElementById('model-status');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xf8fafc);
+      scene.fog = new THREE.FogExp2(0xf1f5f9, 0.018);
+
+      const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 1000);
+      camera.position.set(3, 2, 6);
+
+      const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+      renderer.setPixelRatio(window.devicePixelRatio);
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.shadowMap.enabled = true;
+      container.appendChild(renderer.domElement);
+
+      const grainCanvas = document.createElement('canvas');
+      grainCanvas.width = container.clientWidth;
+      grainCanvas.height = container.clientHeight;
+      grainCanvas.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;mix-blend-mode:overlay;opacity:.06;z-index:3';
+      container.appendChild(grainCanvas);
+      const gctx = grainCanvas.getContext('2d');
+
+      const controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.08;
+      controls.minDistance = 2.2;
+      controls.maxDistance = 16;
+
+      scene.add(new THREE.HemisphereLight(0xffffff, 0xcbd5e1, 0.95));
+      const dir = new THREE.DirectionalLight(0xfff4cc, 1.15);
+      dir.position.set(8,12,6);
+      dir.castShadow = true;
+      scene.add(dir);
+      scene.add(new THREE.AmbientLight(0xf1f5f9, 0.9));
+
+      const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(60,60),
+        new THREE.MeshStandardMaterial({color:0xf6f7f8, metalness:0.02, roughness:0.98})
+      );
+      ground.rotation.x = -Math.PI/2;
+      ground.position.y = -1.2;
+      ground.receiveShadow = true;
+      scene.add(ground);
+
+      const sensorGlows = {};
+      function makeGlowSprite(color){
+        const size = 128;
+        const canvas = document.createElement('canvas');
+        canvas.width = size; canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const grad = ctx.createRadialGradient(size/2,size/2,4,size/2,size/2,size/1.2);
+        grad.addColorStop(0, color);
+        grad.addColorStop(0.2, color);
+        grad.addColorStop(0.9, 'rgba(0,0,0,0)');
+        ctx.fillStyle = grad; ctx.fillRect(0,0,size,size);
+        return new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(canvas), blending:THREE.AdditiveBlending, transparent:true, depthWrite:false}));
+      }
+      function addGlow(name, pos, color){
+        const sprite = makeGlowSprite(color);
+        sprite.scale.set(0.6,0.6,0.6);
+        sprite.position.copy(pos);
+        scene.add(sprite);
+        sensorGlows[name] = sprite;
+      }
+
+      let particles;
+      function initParticles(){
+        const count = 400;
+        const geom = new THREE.BufferGeometry();
+        const positions = new Float32Array(count*3);
+        geom.setAttribute('position', new THREE.BufferAttribute(positions,3));
+        particles = new THREE.Points(geom, new THREE.PointsMaterial({color:0xFFCD00, size:0.06, transparent:true, opacity:0.85}));
+        particles.visible = false;
+        scene.add(particles);
+      }
+      initParticles();
+
+      let truck = null;
+      const loader = new THREE.GLTFLoader();
+      const modelCandidates = requestedModel ? [requestedModel] : [
+        '../Untitled.glb',
+        '../797F_Base_Model.glb',
+        '../Textured_model_with_liner.glb',
+        '../assets/untitled.glb'
+      ];
+
+      function attachAnchors(){
+        addGlow('weight', new THREE.Vector3(0.8,0.8,0.6),'#FFCD00');
+        addGlow('pressure', new THREE.Vector3(-0.6,0.5,0.4),'#00E5FF');
+        addGlow('moisture', new THREE.Vector3(0.0,0.35,-0.9),'#9AFF7A');
+      }
+
+      function setTruckMaterial(mode){
+        if(!truck) return;
+        truck.traverse(function(ch){
+          if(ch.isMesh){
+            if(ch.material && ch.material.color){
+              ch.material.color.setHex(mode === 'before' ? 0x6b6b6b : 0x2b2b2b);
+              ch.material.needsUpdate = true;
+            }
+            ch.castShadow = true;
+            ch.receiveShadow = true;
+          }
+        });
+      }
+
+      function loadCandidate(i){
+        const index = i % modelCandidates.length;
+        statusEl.textContent = 'Retrying ' + requestedLabel.toLowerCase() + '...';
+        loader.load(modelCandidates[index], function(gltf){
+          truck = gltf.scene;
+          truck.scale.set(1.15,1.15,1.15);
+          truck.position.y = -0.1;
+          truck.traverse(function(ch){
+            if(ch.isMesh){
+              ch.castShadow = true;
+              ch.receiveShadow = true;
+              if(ch.material && ch.material.roughness !== undefined && ch.material.roughness < 0.6){
+                ch.material.roughness = 0.6;
+              }
+            }
+          });
+          scene.add(truck);
+          attachAnchors();
+          statusEl.textContent = requestedLabel + ' loaded';
+          setTruckMaterial(BEFORE_AFTER);
+        }, undefined, function(){
+          setTimeout(function(){ loadCandidate(index + 1); }, 1200);
+        });
+      }
+      loadCandidate(0);
+
+      function updateOverlay(data){
+        document.getElementById('risk').innerText = 'Risk: ' + data['risk_%'] + '%';
+        document.getElementById('cluster').innerText = 'Cluster ' + data.cluster + ' - High';
+      }
+
+      function updateGlows(data){
+        if(sensorGlows.weight){
+          const v = Math.min(1, data['vision_carryback_%']/100 + 0.2);
+          sensorGlows.weight.material.opacity = 0.2 + 0.8*v;
+          sensorGlows.weight.scale.setScalar(1 + v*0.8);
+        }
+        if(sensorGlows.pressure){
+          const v = Math.min(1, data.pressure_bar/5.0);
+          sensorGlows.pressure.material.opacity = 0.15 + 0.8*v;
+          sensorGlows.pressure.scale.setScalar(1 + v*0.6);
+        }
+        if(sensorGlows.moisture){
+          const v = Math.min(1, data['moisture_%']/100);
+          sensorGlows.moisture.material.opacity = 0.15 + 0.8*v;
+          sensorGlows.moisture.scale.setScalar(1 + v*0.8);
+        }
+      }
+
+      let dumpTime = 0;
+      function triggerDump(){
+        if(!particles) return;
+        particles.visible = true;
+        const pos = particles.geometry.attributes.position.array;
+        for(let i=0;i<pos.length/3;i++){
+          pos[i*3+0] = (Math.random()-0.5)*1.2;
+          pos[i*3+1] = Math.random()*0.3 + 0.2;
+          pos[i*3+2] = (Math.random()-0.5)*1.2;
+        }
+        particles.geometry.attributes.position.needsUpdate = true;
+        dumpTime = 1.6;
+      }
+
+      updateOverlay(SENSOR_DATA);
+      updateGlows(SENSOR_DATA);
+
+      const lens = document.getElementById('lens-dirt');
+      if(!lens.complete || lens.naturalWidth === 0){
+        if(ENABLE_LENS){
+          const c = document.createElement('canvas');
+          c.width = 1024;
+          c.height = 1024;
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = 'black';
+          ctx.fillRect(0,0,1024,1024);
+          for(let i=0;i<6000;i++){
+            const x = Math.random()*1024;
+            const y = Math.random()*1024;
+            const r = Math.random()*2.6;
+            ctx.fillStyle = 'rgba(255,255,255,' + (Math.random()*0.06).toFixed(3) + ')';
+            ctx.beginPath();
+            ctx.arc(x,y,r,0,Math.PI*2);
+            ctx.fill();
+          }
+          lens.src = c.toDataURL();
+          lens.style.display = 'block';
+        } else {
+          lens.style.display = 'none';
+        }
+      }
+
+      window.addEventListener('resize', function(){
+        camera.aspect = container.clientWidth / container.clientHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(container.clientWidth, container.clientHeight);
+        grainCanvas.width = container.clientWidth;
+        grainCanvas.height = container.clientHeight;
+      });
+
+      const camKeyframes = [
+        {t:0, pos:[camera.position.x*2.2, camera.position.y*2.6, camera.position.z*3.0]},
+        {t:1.2, pos:[camera.position.x*1.1, camera.position.y*1.6, camera.position.z*1.6]},
+        {t:2.4, pos:[camera.position.x*0.9, camera.position.y*1.05, camera.position.z*1.05]},
+        {t:3.2, pos:[camera.position.x, camera.position.y, camera.position.z]}
+      ];
+      const introStart = performance.now()/1000.0;
+      let lastTime = performance.now();
+
+      function animate(){
+        requestAnimationFrame(animate);
+        const now = performance.now();
+        const dt = (now - lastTime)/1000.0;
+        lastTime = now;
+        controls.update();
+
+        const rel = Math.max(0, performance.now()/1000.0 - introStart);
+        if(rel < camKeyframes[camKeyframes.length - 1].t){
+          let aIdx = 0;
+          for(let i=0;i<camKeyframes.length-1;i++){
+            if(rel >= camKeyframes[i].t && rel <= camKeyframes[i+1].t){
+              aIdx = i;
+              break;
+            }
+          }
+          const a = camKeyframes[aIdx];
+          const b = camKeyframes[aIdx + 1];
+          const localT = (rel - a.t) / (b.t - a.t);
+          const tt = localT*localT*(3 - 2*localT);
+          camera.position.x = a.pos[0]*(1-tt) + b.pos[0]*tt;
+          camera.position.y = a.pos[1]*(1-tt) + b.pos[1]*tt;
+          camera.position.z = a.pos[2]*(1-tt) + b.pos[2]*tt;
+          camera.lookAt(new THREE.Vector3(0,0.55,0));
+        }
+
+        const t = now*0.002;
+        for(const k in sensorGlows){
+          const s = sensorGlows[k];
+          s.material.opacity = 0.35 + 0.25*Math.sin(t*3 + k.length);
+          s.scale.setScalar(0.6 + 0.12*Math.sin(t*4 + k.length));
+        }
+
+        if(dumpTime > 0){
+          dumpTime -= dt;
+          const pos = particles.geometry.attributes.position.array;
+          for(let i=0;i<pos.length/3;i++){
+            pos[i*3+1] -= 0.08*dt + Math.random()*0.02;
+            pos[i*3+0] += (Math.random()-0.5)*0.06;
+            pos[i*3+2] += (Math.random()-0.5)*0.06;
+          }
+          particles.geometry.attributes.position.needsUpdate = true;
+        } else if(particles){
+          particles.visible = false;
+        }
+
+        if(truck && ENABLE_GRAIN){
+          const imgData = gctx.createImageData(grainCanvas.width, grainCanvas.height);
+          for(let i=0;i<imgData.data.length;i+=4){
+            const v = (Math.random()*255)|0;
+            imgData.data[i] = v;
+            imgData.data[i+1] = v;
+            imgData.data[i+2] = v;
+            imgData.data[i+3] = 8;
+          }
+          gctx.putImageData(imgData,0,0);
+        } else {
+          gctx.clearRect(0,0,grainCanvas.width, grainCanvas.height);
+        }
+
+        renderer.render(scene, camera);
+      }
+      animate();
+
+      window.addEventListener('message', function(ev){
+        try {
+          const data = ev.data || {};
+          if(data.sensor){
+            updateOverlay(data.sensor);
+            updateGlows(data.sensor);
+            if(data.dump) triggerDump();
+          }
+          if(data.beforeAfter){
+            setTruckMaterial(String(data.beforeAfter).toLowerCase());
+          }
+        } catch (e) {
+          console.warn(e);
+        }
+      }, false);
+
+      window.addEventListener('keydown', function(e){
+        if(e.key === 'd') triggerDump();
+        if(e.key === 'r') {
+          controls.reset();
+          camera.position.set(3,2,6);
+        }
+      });
+    </script>
+  </body>
+</html>

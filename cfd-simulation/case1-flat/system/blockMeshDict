@@ -1,0 +1,122 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v2312                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Domain: 1.0m (x) x 0.5m (y) x 0.15m (z)
+// x = length (flow direction during tilt)
+// y = width
+// z = height (gravity direction)
+
+scale 1.0;
+
+vertices
+(
+    (0    0    0)       // 0
+    (1.0  0    0)       // 1
+    (1.0  0.5  0)       // 2
+    (0    0.5  0)       // 3
+    (0    0    0.15)    // 4
+    (1.0  0    0.15)    // 5
+    (1.0  0.5  0.15)    // 6
+    (0    0.5  0.15)    // 7
+);
+
+blocks
+(
+    // 200 x 100 x 60 cells = 1,200,000 cells
+    // Graded in z: finer cells near bottom wall (UHMWPE surface)
+    hex (0 1 2 3 4 5 6 7) (200 100 60)
+    simpleGrading
+    (
+        1       // x: uniform
+        1       // y: uniform
+        (
+            // z: graded - finer near bottom wall
+            (0.3 0.4 0.25)    // bottom 30% height -> 40% cells, ratio 0.25
+            (0.7 0.6 4.0)     // top 70% height -> 60% cells, ratio 4.0
+        )
+    )
+);
+
+edges
+(
+);
+
+boundary
+(
+    bottomWall
+    {
+        // UHMWPE liner surface
+        type wall;
+        faces
+        (
+            (0 1 2 3)
+        );
+    }
+
+    topAtmosphere
+    {
+        // Open top boundary (atmosphere)
+        type patch;
+        faces
+        (
+            (4 5 6 7)
+        );
+    }
+
+    inlet
+    {
+        // Rear wall (uphill side during tilt)
+        type wall;
+        faces
+        (
+            (0 3 7 4)
+        );
+    }
+
+    outlet
+    {
+        // Front opening (downhill side during tilt, material exits here)
+        type patch;
+        faces
+        (
+            (1 2 6 5)
+        );
+    }
+
+    leftWall
+    {
+        type wall;
+        faces
+        (
+            (0 1 5 4)
+        );
+    }
+
+    rightWall
+    {
+        type wall;
+        faces
+        (
+            (2 3 7 6)
+        );
+    }
+);
+
+mergePatchPairs
+(
+);
+
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
